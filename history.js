@@ -183,6 +183,7 @@
       m.suggestionCold=!!suggestions.cold;
       m.suggestionsAligned=true;
       m.suggestionAssignments={};
+      kidFilterPositions=null;
       return m;
     };
   }
@@ -388,7 +389,7 @@
     let remaining=pool;
     for(let day=0;day<days;day++){
       const daysLeft=days-day-1;
-      const kidDaysLeft=Math.max(0,kidFriendlyDays-day-1);
+      const kidDaysLeft=kidFilterDayIndices().filter(d=>d>day).length;
       // Hvert valg skal efterlade nok retter til begge krav på de resterende dage.
       const candidates=remaining.filter(recipe=>recipeFitsDay(day,recipe)
         &&canFillPlan(remaining,daysLeft,meatLeft-Number(recipe.type==='kød'),kidDaysLeft,recipe.id));
@@ -583,7 +584,7 @@
       const r=byId(rid);
       const state=suggestionState();
       const allowed=recipes.filter(recipe=>recipeFitsDay(i,recipe));
-      const restricted=i<kidFriendlyDays;
+      const restricted=isKidFilterDay(i);
       const allowedById=new Map(allowed.map(recipe=>[recipe.id,recipe]));
       const excluded=new Set(plan.filter(id=>!state.ids.includes(id)));
       const suggestedIds=restricted
@@ -663,7 +664,7 @@
       box.style.padding='13px 16px';
       box.style.marginBottom='14px';
       const note=state.cold
-        ?'Forslag fra retbiblioteket og tidligere valg. Retter fra de seneste to uger er sorteret fra.'
+        ?'Retter, vi tidligere har valgt, men ikke har fået i et stykke tid, suppleret med forslag fra retbiblioteket.'
         :'Retter, vi ofte vælger, men ikke har fået i et stykke tid. Forslagene bygger på vores tidligere madplaner.';
 
       const chosen=suggested.find(r=>r.id===selectedSuggestionId);

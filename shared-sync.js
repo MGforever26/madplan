@@ -131,7 +131,7 @@
 
   function resolvedCategory(name,cat,source){
     source=source==='ekstra'?'manuelt':(source||'ret');
-    return source==='manuelt'&&cleanName(name).toLowerCase()!=='marmelade' ? (cat||'andet') : fixCategory(name,cat);
+    return source==='manuelt'&&!['marmelade','peanutbutter'].includes(cleanName(name).toLowerCase()) ? (cat||'andet') : fixCategory(name,cat);
   }
 
   function shoppingKey(name,cat,source){

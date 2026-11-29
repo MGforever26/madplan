@@ -16,7 +16,7 @@
     let n=normName(name);
     let original=canonicalCat(cat);
 
-    if(n==='peanutbutter') return 'grøntsager og frugt';
+    if(n==='peanutbutter'||n==='marmelade') return 'grøntsager og frugt';
 
     // Explicit decisions: these override old saved/shared lists if they contain historic wrong categories.
     if(inList(n,['kyllingepålæg','kyllingepalaeg'])) return 'mælkeprodukter og pålæg';
@@ -35,7 +35,7 @@
 
   function normalizeShoppingCategories(){
     if(!Array.isArray(shopping)) return;
-    shopping.forEach(i=>{let source=i.source==='ekstra'?'manuelt':i.source;if(source!=='manuelt')i.category=betterCategory(i.name,i.category);});
+    shopping.forEach(i=>{let source=i.source==='ekstra'?'manuelt':i.source;if(source!=='manuelt'||normName(i.name)==='marmelade')i.category=betterCategory(i.name,i.category);});
   }
 
   if(typeof buildShopping==='function'){
@@ -49,7 +49,7 @@
   if(typeof addItem==='function'){
     const previousAddItem=addItem;
     addItem=function(cat,name){
-      return previousAddItem(canonicalCat(cat),name);
+      return previousAddItem(normName(name)==='marmelade'?'grøntsager og frugt':canonicalCat(cat),name);
     };
   }
 

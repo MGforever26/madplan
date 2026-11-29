@@ -156,6 +156,7 @@
   }
 
   function optionalContains(cat,name){
+    if(['marmelade','peanutbutter'].includes(norm(name)))cat='andet';
     try{return Array.isArray(OPTIONAL[cat])&&OPTIONAL[cat].some(x=>norm(x)===norm(name));}catch(e){return false;}
   }
 
@@ -166,7 +167,7 @@
   function applyOptionalRules(){
     try{
       learning.rules.filter(r=>r.type==='optional_item').forEach(r=>{
-        const cat=norm(r.item)==='marmelade'?'grøntsager og frugt':(r.category||'andet');
+        const cat=['marmelade','peanutbutter'].includes(norm(r.item))?'andet':(r.category||'andet');
         if(!Array.isArray(OPTIONAL[cat]))return;
         if(!OPTIONAL[cat].some(x=>norm(x)===norm(r.item)))OPTIONAL[cat].push(r.item);
       });

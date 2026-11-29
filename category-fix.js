@@ -35,7 +35,7 @@
 
   function normalizeShoppingCategories(){
     if(!Array.isArray(shopping)) return;
-    shopping.forEach(i=>{let source=i.source==='ekstra'?'manuelt':i.source;if(source!=='manuelt'||normName(i.name)==='marmelade')i.category=betterCategory(i.name,i.category);});
+    shopping.forEach(i=>{let source=i.source==='ekstra'?'manuelt':i.source;if(source!=='manuelt'||inList(normName(i.name),['marmelade','peanutbutter']))i.category=betterCategory(i.name,i.category);});
   }
 
   if(typeof buildShopping==='function'){
@@ -49,7 +49,8 @@
   if(typeof addItem==='function'){
     const previousAddItem=addItem;
     addItem=function(cat,name){
-      return previousAddItem(normName(name)==='marmelade'?'grøntsager og frugt':canonicalCat(cat),name);
+      normalizeShoppingCategories();
+      return previousAddItem(inList(normName(name),['marmelade','peanutbutter'])?'grøntsager og frugt':canonicalCat(cat),name);
     };
   }
 

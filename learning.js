@@ -166,7 +166,7 @@
   function applyOptionalRules(){
     try{
       learning.rules.filter(r=>r.type==='optional_item').forEach(r=>{
-        const cat=r.category||'andet';
+        const cat=norm(r.item)==='marmelade'?'grøntsager og frugt':(r.category||'andet');
         if(!Array.isArray(OPTIONAL[cat]))return;
         if(!OPTIONAL[cat].some(x=>norm(x)===norm(r.item)))OPTIONAL[cat].push(r.item);
       });

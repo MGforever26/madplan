@@ -115,7 +115,7 @@
 
   function fixCategory(name,cat){
     let n=cleanName(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-    if(n==='peanutbutter') return 'grøntsager og frugt';
+    if(n==='peanutbutter'||n==='marmelade') return 'grøntsager og frugt';
     if(['havregryn','grove havregryn'].includes(n)) return 'mel og gryn';
     if(['hakkede tomater','tomatpure','tomatpuré','kokosmælk','kokosmaelk','ris','grødris','grodris','nudler','bulgur','couscous','linser','bønner','bonner','kikærter','kikaerter','pasta','lasagneplader','suppehorn'].includes(n)) return 'konserves og tørvarer';
     if(['blomkålsris','blomkalsris'].includes(n)) return 'frostvarer';
@@ -131,7 +131,7 @@
 
   function resolvedCategory(name,cat,source){
     source=source==='ekstra'?'manuelt':(source||'ret');
-    return source==='manuelt' ? (cat||'andet') : fixCategory(name,cat);
+    return source==='manuelt'&&cleanName(name).toLowerCase()!=='marmelade' ? (cat||'andet') : fixCategory(name,cat);
   }
 
   function shoppingKey(name,cat,source){

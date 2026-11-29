@@ -16,12 +16,14 @@
     let n=normName(name);
     let original=canonicalCat(cat);
 
+    if(n==='peanutbutter') return 'grøntsager og frugt';
+
     // Explicit decisions: these override old saved/shared lists if they contain historic wrong categories.
     if(inList(n,['kyllingepålæg','kyllingepalaeg'])) return 'mælkeprodukter og pålæg';
     if(inList(n,['kylling','hakket oksekød','hakket oksekod','hakket svinekød','hakket svinekod','lammekød','lammekod','tykstegsbøf','tykstegsbof','fiskefars'])) return 'andet';
     if(inList(n,['pølser','pølse','polser','polse','bacon','pulled pork','pepperoni','salsichia','røget skinke','roget skinke'])) return 'mælkeprodukter og pålæg';
     if(inList(n,['havregryn','grove havregryn','sesamfrø','sesamfro','peanuts','honning','hasselnødder','hasselnodder','mandler','rosiner','pinjekærner','pinjekaerner','karry','spidskommen','spidskommenfrø','spidskommenfro','kardemomme','stødt koriander','stodt koriander','gurkemeje','sennepsfrø','sennepsfro','kanel','krydderier','lauerbærblade','lauerbaerblade','laurbærblade','laurbaerblade','sukker','majsstivelse'])) return 'mel og gryn';
-    if(inList(n,['ris','grødris','grodris','hakkede tomater','tomatpure','kokosmælk','kokosmaelk','pasta','nudler','lasagneplader','suppehorn','røde linser','rode linser','kikærter','kikaerter','røde bønner','rode bonner','sorte bønner','sorte bonner','kidney bønner','kidney bonner','bulgur','peanutbutter','grøntsagsbouillon','grontsagsbouillon','lage fra ananas'])) return 'konserves og tørvarer';
+    if(inList(n,['ris','grødris','grodris','hakkede tomater','tomatpure','kokosmælk','kokosmaelk','pasta','nudler','lasagneplader','suppehorn','røde linser','rode linser','kikærter','kikaerter','røde bønner','rode bonner','sorte bønner','sorte bonner','kidney bønner','kidney bonner','bulgur','grøntsagsbouillon','grontsagsbouillon','lage fra ananas'])) return 'konserves og tørvarer';
     if(inList(n,['blomkålsris','blomkalsris','frostmajs','ærter','aerter','majs','frosne pomfritter','frosne ærter','frosne aerter','frosne grøntsager','frosne grontsager','frostsuppe','kød og melboller','kod og melboller','hvidløgsflute','hvidlogsflute','falafler','rødbedebøffer','roedbedeboffer','rødspættefilet','rodspaettefilet','torsk'])) return 'frostvarer';
     if(inList(n,['pitabrød','pitabrod','pølsebrød','polsebrod','burgerboller','rugbrød','rugbrod','tortillas'])) return 'brød';
     if(inList(n,['frisk pasta','tortellini'])) return 'mælkeprodukter og pålæg';

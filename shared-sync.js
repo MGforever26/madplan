@@ -115,6 +115,7 @@
 
   function fixCategory(name,cat){
     let n=cleanName(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+    if(n==='peanutbutter') return 'grøntsager og frugt';
     if(['havregryn','grove havregryn'].includes(n)) return 'mel og gryn';
     if(['hakkede tomater','tomatpure','tomatpuré','kokosmælk','kokosmaelk','ris','grødris','grodris','nudler','bulgur','couscous','linser','bønner','bonner','kikærter','kikaerter','pasta','lasagneplader','suppehorn'].includes(n)) return 'konserves og tørvarer';
     if(['blomkålsris','blomkalsris'].includes(n)) return 'frostvarer';

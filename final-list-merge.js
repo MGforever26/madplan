@@ -16,6 +16,7 @@
         list.push(Object.assign({},i,{qty:Number(i.qty)||1}));
       }
     });
+    if(groups['grøntsager og frugt'])groups['grøntsager og frugt']=shoppingDisplayOrder('grøntsager og frugt',groups['grøntsager og frugt']);
     return groups;
   };
 

@@ -25,13 +25,9 @@
     return result;
   }
 
-  function swapFitsFilters(a,b){
-    return recipeFitsDay(a,byId(plan[b]))&&recipeFitsDay(b,byId(plan[a]));
-  }
-
   function swapDays(a,b){
     if(!Array.isArray(plan)||!Number.isInteger(a)||!Number.isInteger(b)||
-       a<0||b<0||a>=plan.length||b>=plan.length||a===b||!swapFitsFilters(a,b))return false;
+       a<0||b<0||a>=plan.length||b>=plan.length||a===b)return false;
     const amounts=window.madplanIngredientQuantities;
     // Do not discard per-recipe quantity choices if an older cached script is loaded.
     if(amounts&&typeof amounts.overrides==='function'&&
@@ -44,6 +40,8 @@
     swapped[a]=swapped[b];
     swapped[b]=temporary;
     plan=swapped;
+    // Børnefilteret følger retten. Antallet af børnesikre dage er uændret.
+    kidFilterPositions=kidFilterDayIndices().map(day=>day===a?b:day===b?a:day).sort((x,y)=>x-y);
     excluded=moveDayKeys(excluded,a,b);
     if(amounts&&typeof amounts.swapDays==='function')amounts.swapDays(a,b);
     if(activeWeek&&activeWeek.suggestionAssignments){
@@ -106,7 +104,7 @@
     const choices=document.createElement('div');
     choices.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
     plan.forEach((rid,day)=>{
-      if(day===currentDay||!swapFitsFilters(currentDay,day))return;
+      if(day===currentDay)return;
       const choice=document.createElement('button');
       choice.type='button';
       choice.dataset.swapTarget=String(day);
@@ -123,7 +121,7 @@
       choices.appendChild(choice);
     });
     if(choices.childElementCount)panel.appendChild(choices);
-    else if(plan.length>1)label.textContent='Ingen bytninger passer til børnefilteret.';
+
 
     anchor.appendChild(panel);
   }

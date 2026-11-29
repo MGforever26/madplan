@@ -2,7 +2,7 @@
   const HISTORY_KEY='madplan_meal_history_v1';
   const MAX_WEEKS=520;
   const DAY_MS=86400000;
-  const SUGGESTION_GAP_MS=21*DAY_MS;
+  const SUGGESTION_GAP_MS=14*DAY_MS;
   let mealHistory=loadHistory();
 
   function norm(x){
@@ -290,7 +290,7 @@
   function recipeWeight(r){
     if(!mealHistory.length) return learnedPreferenceMultiplier(r.name);
     const s=historyStats(r.name);
-    if(!s.usedWeeks) return 0.85*learnedPreferenceMultiplier(r.name);
+    if(!s.usedWeeks) return 0.85*suggestionResponseMultiplier(s)*learnedPreferenceMultiplier(r.name);
     const freq=s.usedWeeks/Math.max(1,s.total);
     let recency=1;
     if(s.lastIndex===0) recency=0.18;
@@ -439,6 +439,8 @@
     if(waiting)return {available,regular,waiting};
     const parsed=Date.parse(weekStart);
     const reference=Number.isFinite(parsed)?parsed:Date.now();
+    // Kalenderdage: to søndage med forskellige klokkeslæt tæller stadig som to uger.
+    const calendarDay=ts=>{const d=new Date(ts);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());};
     const seen=new Map();
     for(const week of mealHistory){
       const ended=Date.parse(week.endedAt);
@@ -450,25 +452,53 @@
     }
     for(const recipe of recipes){
       const usage=seen.get(norm(recipe.name));
-      if(usage&&usage.last>reference-SUGGESTION_GAP_MS)continue;
+      if(usage&&calendarDay(usage.last)>calendarDay(reference)-SUGGESTION_GAP_MS)continue;
       available.add(recipe.id);
       if(usage?.weeks>=2)regular.add(recipe.id);
     }
-    return {available,regular,waiting:false};
+    return {available,regular,waiting:false,reference};
+  }
+
+  // Kun afsluttede, troværdige uger giver et negativt signal. Et aktivt
+  // fravalg tæller højst én gang pr. uge og kun hvis retten ikke endte på planen.
+  function rejectionWeeks(){
+    const completed=new Map(mealHistory.map(w=>[w.startedAt,new Set(w.recipes.map(norm))]));
+    const out=new Map();
+    const events=window.madplanLearning?.events?.()||[];
+    for(const e of events){
+      const final=completed.get(e.week);
+      const name=norm(e.before);
+      if(e.type!=='meal_change'||!final||!name||name===norm(e.after)||final.has(name))continue;
+      if(!out.has(name))out.set(name,new Set());
+      out.get(name).add(e.week);
+    }
+    return out;
+  }
+
+  function weeklyTie(id,reference){
+    const key=(calendarWeekKey(reference)||'')+'|'+id;
+    let h=2166136261;
+    for(let i=0;i<key.length;i++)h=Math.imul(h^key.charCodeAt(i),16777619);
+    h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;
+    return h>>>0;
   }
 
   function calculateSuggestionState(exclude=new Set(),previouslySuggested=new Set(),pool=suggestionPool(),retained=[]){
     const keep=new Set(retained);
+    const rejected=rejectionWeeks();
     const candidates=recipes.filter(r=>pool.available.has(r.id)&&!exclude.has(r.id)).map(r=>{
       const s=historyStats(r.name);
       const regularity=1+Math.min(0.75,Math.max(0,s.usedWeeks-1)*0.15);
+      const negative=rejected.get(norm(r.name))?.size||0;
+      const previous=previouslySuggested.has(r.id);
       return {
-        r,s,score:recipeWeight(r)*regularity,
-        regular:Number(pool.regular.has(r.id)), kept:Number(keep.has(r.id)), previous:Number(previouslySuggested.has(r.id))
+        r,s,score:recipeWeight(r)*regularity*Math.pow(0.75,Math.min(4,negative))*(previous?0.86:1),
+        regular:Number(pool.regular.has(r.id)), familiar:Number(s.usedWeeks>0), kept:Number(keep.has(r.id)),
+        tie:weeklyTie(r.id,pool.reference||Date.now())
       };
     });
-    candidates.sort((a,b)=>b.regular-a.regular||b.kept-a.kept||a.previous-b.previous
-      ||b.score-a.score||b.s.lastIndex-a.s.lastIndex||a.r.name.localeCompare(b.r.name,'da'));
+    candidates.sort((a,b)=>b.regular-a.regular||b.familiar-a.familiar||b.kept-a.kept
+      ||b.score-a.score||b.s.lastIndex-a.s.lastIndex||a.tie-b.tie||a.r.id.localeCompare(b.r.id));
     const ids=candidates.slice(0,5).map(candidate=>candidate.r.id);
     return {ids,cold:ids.some(id=>!pool.regular.has(id))};
   }
@@ -495,8 +525,11 @@
       const capacity=[...pool.available].filter(id=>!excluded.has(id)).length;
       const regularCapacity=[...pool.regular].filter(id=>!excluded.has(id)).length;
       const keptRegular=allowed.filter(id=>pool.regular.has(id)).length;
+      const familiar=new Set(recipes.filter(r=>pool.available.has(r.id)&&historyStats(r.name).usedWeeks>0).map(r=>r.id));
+      const familiarCapacity=[...familiar].filter(id=>!excluded.has(id)).length;
+      const keptFamiliar=allowed.filter(id=>familiar.has(id)).length;
       const needsChange=allowed.length!==saved.length||allowed.length<Math.min(5,capacity)
-        ||keptRegular<Math.min(5,regularCapacity);
+        ||keptRegular<Math.min(5,regularCapacity)||keptFamiliar<Math.min(5,familiarCapacity);
       if(aligned&&!needsChange)return false;
       if(needsChange){
         const replacement=calculateSuggestionState(excluded,new Set(activeWeek.suggestionRecentIds||[]),pool,allowed);
@@ -623,7 +656,7 @@
       box.style.padding='13px 16px';
       box.style.marginBottom='14px';
       const note=state.cold
-        ?'Forslag fra retbiblioteket. Retter fra de seneste tre uger er sorteret fra.'
+        ?'Forslag fra retbiblioteket og tidligere valg. Retter fra de seneste to uger er sorteret fra.'
         :'Retter, vi ofte vælger, men ikke har fået i et stykke tid. Forslagene bygger på vores tidligere madplaner.';
 
       const chosen=suggested.find(r=>r.id===selectedSuggestionId);

@@ -738,11 +738,12 @@
   }
 
   function preferenceMultiplier(recipeName){
-    const target=norm(recipeName);
+    const canonical=name=>{const key=norm(name);return key===norm('Pitabrød')?norm('pita med barbecuekikærter'):key;};
+    const target=canonical(recipeName);
     const inWeeks=new Set(),outWeeks=new Set();
     trainingEvents().filter(e=>e.type==='meal_change').forEach(e=>{
-      if(norm(e.after)===target)inWeeks.add(e.week);
-      if(norm(e.before)===target)outWeeks.add(e.week);
+      if(canonical(e.after)===target)inWeeks.add(e.week);
+      if(canonical(e.before)===target)outWeeks.add(e.week);
     });
     const signals=inWeeks.size+outWeeks.size;
     if(signals<2)return 1;

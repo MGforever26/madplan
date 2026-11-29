@@ -7,7 +7,9 @@
   let mealHistory=loadHistory();
 
   function norm(x){
-    return String(x||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const name=String(x||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    // De tidligere pitabrød og den samlede pita tæller som samme ret i historikken.
+    return name==='pitabrød'?'pita med barbecuekikærter'.normalize('NFD').replace(/[\u0300-\u036f]/g,''):name;
   }
 
   function loadHistory(){

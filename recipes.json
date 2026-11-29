@@ -1398,25 +1398,6 @@
     ]
   },
   {
-    "name": "Pitabrød",
-    "type": "kød",
-    "kidFriendly": true,
-    "ingredients": [
-      {
-        "name": "pitabrød",
-        "category": "brød"
-      },
-      {
-        "name": "kylling",
-        "category": "andet"
-      },
-      {
-        "name": "kikærter",
-        "category": "konserves og tørvarer"
-      }
-    ]
-  },
-  {
     "name": "fried rice",
     "type": "vegetar",
     "kidFriendly": true,
@@ -1472,30 +1453,22 @@
   },
   {
     "name": "pita med barbecuekikærter",
-    "type": "vegetar",
+    "type": "kød",
     "ingredients": [
       {
         "name": "pitabrød",
         "category": "brød"
       },
       {
-        "name": "pitabrød",
-        "category": "brød"
+        "name": "kylling",
+        "category": "andet"
       },
       {
-        "name": "citron",
-        "category": "grøntsager og frugt"
+        "name": "kikærter",
+        "category": "konserves og tørvarer"
       },
       {
-        "name": "purløg",
-        "category": "grøntsager og frugt"
-      },
-      {
-        "name": "persille",
-        "category": "grøntsager og frugt"
-      },
-      {
-        "name": "creme fraiche",
+        "name": "græsk yoghurt",
         "category": "mælkeprodukter og pålæg"
       },
       {
@@ -1503,30 +1476,15 @@
         "category": "grøntsager og frugt"
       },
       {
-        "name": "hvidløg",
+        "name": "avokado",
         "category": "grøntsager og frugt"
-      },
-      {
-        "name": "kikærter",
-        "category": "konserves og tørvarer"
       },
       {
         "name": "barbecuesauce",
         "category": "andet"
-      },
-      {
-        "name": "tomater",
-        "category": "grøntsager og frugt"
-      },
-      {
-        "name": "salat",
-        "category": "grøntsager og frugt"
-      },
-      {
-        "name": "avokado",
-        "category": "grøntsager og frugt"
       }
-    ]
+    ],
+    "kidFriendly": true
   },
   {
     "name": "Torsk med pasta",

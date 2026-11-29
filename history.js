@@ -3,6 +3,7 @@
   const MAX_WEEKS=520;
   const DAY_MS=86400000;
   const SUGGESTION_GAP_MS=14*DAY_MS;
+  const KID_FRIENDLY_BONUS=1.15;
   let mealHistory=loadHistory();
 
   function norm(x){
@@ -164,14 +165,21 @@
       const olderSuggestions=activeWeek&&Array.isArray(activeWeek.suggestionRecentIds)
         ?activeWeek.suggestionRecentIds.slice(0,5):[];
       const previousSuggestions=new Set([...lastSuggestions,...olderSuggestions]);
-      archiveCurrentWeek();
+      const oldReference=activeWeek?.suggestionReferenceAt||activeWeek?.createdAt;
+      const oldCold=!!activeWeek?.suggestionCold;
+      const archived=archiveCurrentWeek();
       const m=oldNewWeekMeta();
       const now=new Date().toISOString();
-      const suggestions=calculateSuggestionState(new Set(),previousSuggestions,suggestionPool(now));
+      // En kort testnulstilling er ikke en ny reel madplanuge.
+      const retain=!archived&&lastSuggestions.length>0;
+      const reference=retain?(oldReference||now):now;
+      const suggestions=retain?{ids:lastSuggestions,cold:oldCold}
+        :calculateSuggestionState(new Set(),previousSuggestions,suggestionPool(reference));
       m.createdAt=now;
       m.lastSeenAt=now;
       m.suggestionIds=(suggestions.ids||[]).slice(0,5);
-      m.suggestionRecentIds=lastSuggestions;
+      m.suggestionReferenceAt=reference;
+      m.suggestionRecentIds=retain?olderSuggestions:lastSuggestions;
       m.suggestionCold=!!suggestions.cold;
       m.suggestionsAligned=true;
       m.suggestionAssignments={};
@@ -200,6 +208,7 @@
         o.w.lastSeenAt=(activeWeek&&activeWeek.lastSeenAt)||null;
         o.w.suggestionIds=(activeWeek&&Array.isArray(activeWeek.suggestionIds))?activeWeek.suggestionIds.slice(0,5):[];
         o.w.suggestionRecentIds=(activeWeek&&Array.isArray(activeWeek.suggestionRecentIds))?activeWeek.suggestionRecentIds.slice(0,5):[];
+        o.w.suggestionReferenceAt=activeWeek?.suggestionReferenceAt||activeWeek?.createdAt||null;
         o.w.suggestionCold=!!(activeWeek&&activeWeek.suggestionCold);
         o.w.suggestionsAligned=!!(activeWeek&&activeWeek.suggestionsAligned);
         o.w.suggestionAssignments=(activeWeek&&activeWeek.suggestionAssignments)||{};
@@ -288,9 +297,11 @@
   }
 
   function recipeWeight(r){
-    if(!mealHistory.length) return learnedPreferenceMultiplier(r.name);
+    // En aktiv børnesikring er et moderat positivt signal, også uden børnefilter.
+    const kidBonus=typeof isKidFriendly==='function'&&isKidFriendly(r)?KID_FRIENDLY_BONUS:1;
+    if(!mealHistory.length) return kidBonus*learnedPreferenceMultiplier(r.name);
     const s=historyStats(r.name);
-    if(!s.usedWeeks) return 0.85*suggestionResponseMultiplier(s)*learnedPreferenceMultiplier(r.name);
+    if(!s.usedWeeks) return 0.85*kidBonus*suggestionResponseMultiplier(s)*learnedPreferenceMultiplier(r.name);
     const freq=s.usedWeeks/Math.max(1,s.total);
     let recency=1;
     if(s.lastIndex===0) recency=0.18;
@@ -303,7 +314,8 @@
       *recurrenceMultiplier(s)
       *seasonalMultiplier(s)
       *suggestionResponseMultiplier(s)
-      *learnedPreferenceMultiplier(r.name);
+      *learnedPreferenceMultiplier(r.name)
+      *kidBonus;
     return Math.max(0.12,Math.min(4.5,score));
   }
 
@@ -400,14 +412,11 @@
 
   if(typeof generatePlan==='function'){
     generatePlan=function(persist=true){
-      // Reservér ugens fem forslag, så den genererede plan består af andre retter.
-      const all=recipes||[];
-      const reserved=new Set((activeWeek&&activeWeek.suggestionIds)||[]);
-      const available=all.filter(r=>!reserved.has(r.id));
+      // Oplagte retter er også gyldige kandidater til den genererede plan.
+      // Variationen kommer fra vægtene og udvælgelse uden gentagelser.
+      const all=distinctRecipes(recipes||[]);
       if(kidFriendlyDays){
-        const complete=distinctRecipes(recipes);
-        const alternatives=complete.filter(r=>!reserved.has(r.id));
-        const pool=canFillPlan(alternatives,days,meatDays,kidFriendlyDays)?alternatives:complete;
+        const pool=all;
         const pick=canFillPlan(pool,days,meatDays,kidFriendlyDays)?weightedKidFriendlyPlan(pool):null;
         if(!pick){
           if(persist!==false)alert('Der er for få retter til at kombinere de valgte køddage og børnesikre dage. Prøv at justere et af tallene.');
@@ -417,8 +426,7 @@
         return;
       }
       const requiredMeat=Math.min(Math.max(0,meatDays),days,all.filter(r=>r.type==='kød').length);
-      // Brug kun forslagene, hvis det ellers ikke er muligt at udfylde planen.
-      const pool=available.length>=days&&available.filter(r=>r.type==='kød').length>=requiredMeat?available:all;
+      const pool=all;
       const meat=pool.filter(r=>r.type==='kød');
       const other=pool.filter(r=>r.type!=='kød');
       let pick=weightedPick(meat,Math.min(meatDays,meat.length),[]);
@@ -432,7 +440,7 @@
     };
   }
 
-  function suggestionPool(weekStart=activeWeek?.createdAt){
+  function suggestionPool(weekStart=activeWeek?.suggestionReferenceAt||activeWeek?.createdAt){
     const available=new Set(),regular=new Set();
     // De arkiverede uger kan indeholde noget af perioden, vi skal udelukke.
     const waiting=window.madplanArchive?.pendingHydration().some(id=>id.endsWith('-0'));
@@ -517,11 +525,10 @@
     try{
       if(pool.waiting||!activeWeek||!Array.isArray(plan)||!plan.length)return false;
       const aligned=activeWeek.suggestionsAligned===true;
-      const planned=new Set(plan);
       const saved=(activeWeek.suggestionIds||[]).slice(0,5);
-      const allowed=[...new Set(saved.filter(id=>pool.available.has(id)&&(aligned||!planned.has(id))))];
-      const excluded=new Set(plan);
-      allowed.forEach(id=>excluded.delete(id));
+      const allowed=[...new Set(saved.filter(id=>pool.available.has(id)))];
+      // Forslagslisten må ikke afhænge af den tilfældigt genererede plan.
+      const excluded=new Set();
       const capacity=[...pool.available].filter(id=>!excluded.has(id)).length;
       const regularCapacity=[...pool.regular].filter(id=>!excluded.has(id)).length;
       const keptRegular=allowed.filter(id=>pool.regular.has(id)).length;
@@ -555,7 +562,7 @@
         return {ids,cold:ids.some(id=>!pool.regular.has(id)),pool};
       }
     }catch(e){}
-    const state=saveWeekSuggestions(calculateSuggestionState(new Set(plan||[]),new Set(activeWeek?.suggestionRecentIds||[]),pool));
+    const state=saveWeekSuggestions(calculateSuggestionState(new Set(),new Set(activeWeek?.suggestionRecentIds||[]),pool));
     if(activeWeek){
       activeWeek.suggestionsAligned=true;
       if(typeof store!=='undefined'&&store&&store.set)store.set('madplan_week_meta_v1',activeWeek);
@@ -662,7 +669,7 @@
       const chosen=suggested.find(r=>r.id===selectedSuggestionId);
       const buttons=chosen?plan.map((currentId,day)=>{
         if(!recipeFitsDay(day,chosen))return '';
-        const selected=activeWeek&&activeWeek.suggestionAssignments&&activeWeek.suggestionAssignments[chosen.id]===day&&currentId===chosen.id;
+        const selected=currentId===chosen.id;
         return '<button type="button" class="pill" data-meal-day="'+day+'" data-meal-id="'+esc(chosen.id)+'" data-suggestion-choice="1" aria-label="Vælg '+esc(cap(chosen.name))+' til dag '+(day+1)+'" style="cursor:pointer;font-family:inherit;padding:7px 10px;background:'+(selected?'var(--soft)':'#fff')+';border:1px solid var(--line)">Dag '+(day+1)+(selected?' ✓':'')+'</button>';
       }).join(''):'';
       const chooser=chosen
@@ -675,8 +682,8 @@
       box.innerHTML='<div class="sub" style="font-weight:700;margin-bottom:7px">Oplagte denne uge</div>'
         +'<div class="row" style="gap:7px">'
         +suggested.map(r=>{
-          const assignedDay=activeWeek&&activeWeek.suggestionAssignments&&activeWeek.suggestionAssignments[r.id];
-          const label=Number.isInteger(assignedDay)&&plan[assignedDay]===r.id?' · Dag '+(assignedDay+1):'';
+          const assignedDay=plan.indexOf(r.id);
+          const label=assignedDay>=0?' · Dag '+(assignedDay+1):'';
           return '<button type="button" class="pill" data-suggestion-id="'+esc(r.id)+'" aria-expanded="'+(r.id===selectedSuggestionId?'true':'false')+'" style="cursor:pointer;opacity:.88;font-family:inherit;border:1px solid '+(r.id===selectedSuggestionId?'var(--accent)':'transparent')+'">'+esc(cap(r.name))+esc(label)+'</button>';
         }).join('')
         +'</div>'

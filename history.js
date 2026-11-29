@@ -663,9 +663,7 @@
       box.className='card no-print';
       box.style.padding='13px 16px';
       box.style.marginBottom='14px';
-      const note=state.cold
-        ?'Retter, vi tidligere har valgt, men ikke har fået i et stykke tid, suppleret med forslag fra retbiblioteket.'
-        :'Retter, vi ofte vælger, men ikke har fået i et stykke tid. Forslagene bygger på vores tidligere madplaner.';
+      const note='Retter, vi ikke har fået i et stykke tid, med udgangspunkt i vores tidligere valg.';
 
       const chosen=suggested.find(r=>r.id===selectedSuggestionId);
       const buttons=chosen?plan.map((currentId,day)=>{

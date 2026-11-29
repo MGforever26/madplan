@@ -575,8 +575,35 @@
     return suggestionState().ids.slice(0,limit);
   }
 
-  function pickerRow(day,r,selected){
-    return '<button type="button" data-meal-day="'+day+'" data-meal-id="'+esc(r.id)+'" style="display:block;width:100%;text-align:left;padding:10px 11px;border:0;background:'+(selected?'var(--soft)':'transparent')+';border-radius:10px;font:inherit;color:inherit;cursor:pointer;font-weight:'+(selected?'700':'500')+'">'+esc(cap(r.name))+(selected?' <span class="sub" style="float:right">valgt</span>':'')+'</button>';
+  function pickerRow(day,r,selected,library=false,restricted=false){
+    const attrs=library?' data-library-choice="1" data-kid-safe="'+Number(!!isKidFriendly(r))+'"':'';
+    const display=library&&restricted&&!isKidFriendly(r)?'none':'block';
+    return '<button type="button" data-meal-day="'+day+'" data-meal-id="'+esc(r.id)+'"'+attrs+' style="display:'+display+';width:100%;text-align:left;padding:10px 11px;border:0;background:'+(selected?'var(--soft)':'transparent')+';border-radius:10px;font:inherit;color:inherit;cursor:pointer;font-weight:'+(selected?'700':'500')+'">'+esc(cap(r.name))+(selected?' <span class="sub" style="float:right">valgt</span>':'')+'</button>';
+  }
+
+  function libraryFilterButton(mode,restricted){
+    const active=(mode==='kids')===restricted;
+    return '<button type="button" class="pill" data-meal-filter="'+mode+'" aria-pressed="'+active+'" style="flex:1;cursor:pointer;font:inherit;font-size:12px;padding:7px 8px;background:'+(active?'var(--soft)':'#fff')+';border:1px solid '+(active?'var(--accent)':'var(--line)')+';font-weight:'+(active?'700':'500')+'">'+(mode==='kids'?'Børnesikre retter':'Alle retter')+'</button>';
+  }
+
+  function setLibraryFilter(menu,mode){
+    if(mode!=='kids'&&mode!=='all')return;
+    menu.dataset.mealMode=mode;
+    let visible=0;
+    menu.querySelectorAll('[data-library-choice]').forEach(row=>{
+      const show=mode==='all'||row.dataset.kidSafe==='1';
+      row.style.display=show?'block':'none';
+      if(show)visible++;
+    });
+    menu.querySelectorAll('[data-meal-filter]').forEach(button=>{
+      const active=button.dataset.mealFilter===mode;
+      button.setAttribute('aria-pressed',String(active));
+      button.style.background=active?'var(--soft)':'#fff';
+      button.style.borderColor=active?'var(--accent)':'var(--line)';
+      button.style.fontWeight=active?'700':'500';
+    });
+    const empty=menu.querySelector('[data-library-empty]');
+    if(empty){empty.style.display=visible?'none':'block';empty.textContent=mode==='kids'?'Sæt kryds ved børnesikre retter i retbiblioteket.':'Ingen retter i retbiblioteket.';}
   }
 
   if(typeof dayCard==='function'){
@@ -594,11 +621,11 @@
       const suggested=suggestedIds.map(id=>allowedById.get(id)).filter(Boolean);
       const picker='<details data-meal-picker="'+i+'" style="margin:10px 0">'
         +'<summary style="cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;font-weight:600">'+esc(cap(r.name))+'</summary>'
-        +'<div data-meal-menu="'+i+'" style="margin-top:6px;border:1px solid var(--line);border-radius:14px;padding:8px;background:#fff;max-height:360px;overflow:auto">'
+        +'<div data-meal-menu="'+i+'" data-meal-mode="'+(restricted?'kids':'all')+'" style="margin-top:6px;border:1px solid var(--line);border-radius:14px;padding:8px;background:#fff;max-height:360px;overflow:auto">'
         +(suggested.length?'<div class="sub" style="font-weight:700;padding:5px 8px 6px">Oplagte denne uge</div>'+suggested.map(x=>pickerRow(i,x,x.id===rid)).join(''):'')
-        +(allowed.length?'<div class="sub" style="font-weight:700;padding:10px 8px 6px">'+(restricted?'Børnesikre retter':'Alle retter')+'</div>'
-          +allowed.map(x=>pickerRow(i,x,x.id===rid)).join(''):'')
-        +(!allowed.length?'<div class="sub" style="padding:8px">Sæt kryds ved børnesikre retter i retbiblioteket.</div>':'')
+        +'<div role="group" aria-label="Filtrér retter" style="display:flex;gap:6px;margin:9px 3px 6px">'+libraryFilterButton('kids',restricted)+libraryFilterButton('all',restricted)+'</div>'
+        +recipes.map(x=>pickerRow(i,x,x.id===rid,true,restricted)).join('')
+        +'<div data-library-empty class="sub" style="padding:8px;display:'+(allowed.length?'none':'block')+'">'+(restricted?'Sæt kryds ved børnesikre retter i retbiblioteket.':'Ingen retter i retbiblioteket.')+'</div>'
         +'</div></details>';
       return '<div class="card day"><div class="bubble">'+(i+1)+'</div><div><div class="row" style="justify-content:space-between"><h3>Dag '+(i+1)+'</h3><span class="pill">'+esc(r.type)+'</span></div>'
         +(restricted?'<span class="sub">Børnefilter</span>':'')
@@ -619,14 +646,26 @@
           if(!d.open)return;
           document.querySelectorAll('details[data-meal-picker]').forEach(other=>{if(other!==d)other.open=false;});
           const menu=d.querySelector('[data-meal-menu]');
-          if(menu)menu.scrollTop=0;
+          if(menu){
+            setLibraryFilter(menu,isKidFilterDay(Number(d.dataset.mealPicker))?'kids':'all');
+            menu.scrollTop=0;
+          }
         });
+      });
+      document.querySelectorAll('[data-meal-filter]').forEach(button=>{
+        button.onclick=()=>{
+          const menu=button.closest('[data-meal-menu]');
+          if(menu)setLibraryFilter(menu,button.dataset.mealFilter);
+        };
       });
       document.querySelectorAll('[data-meal-day][data-meal-id]').forEach(b=>{
         b.onclick=()=>{
           const day=Number(b.dataset.mealDay),recipeId=b.dataset.mealId;
           const recipe=recipes.find(r=>r.id===recipeId);
-          if(!Number.isInteger(day)||day<0||day>=plan.length||!recipe||!recipeFitsDay(day,recipe))return;
+          if(!Number.isInteger(day)||day<0||day>=plan.length||!recipe)return;
+          // Et aktivt valg af Alle retter må gerne fravige genereringskravet.
+          const manualAll=b.dataset.libraryChoice==='1'&&b.closest('[data-meal-menu]')?.dataset.mealMode==='all';
+          if(!manualAll&&!recipeFitsDay(day,recipe))return;
           const fromSuggestion=b.dataset.suggestionChoice==='1';
           const changed=plan[day]!==recipeId;
           const assignments=Object.assign({},(activeWeek&&activeWeek.suggestionAssignments)||{});
@@ -663,7 +702,7 @@
       box.className='card no-print';
       box.style.padding='13px 16px';
       box.style.marginBottom='14px';
-      const note='Retter, vi ikke har fået i et stykke tid, med udgangspunkt i vores tidligere valg.';
+      const note='Retter, vi ofte vælger, men ikke har fået i et stykke tid. Forslagene bygger på vores tidligere madplaner.';
 
       const chosen=suggested.find(r=>r.id===selectedSuggestionId);
       const buttons=chosen?plan.map((currentId,day)=>{

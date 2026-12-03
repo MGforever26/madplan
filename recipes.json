@@ -1403,7 +1403,7 @@
   },
   {
     "name": "fried rice",
-    "type": "vegetar",
+    "type": "kød",
     "kidFriendly": true,
     "ingredients": [
       {
@@ -1424,6 +1424,10 @@
       },
       {
         "name": "æg",
+        "category": "mælkeprodukter og pålæg"
+      },
+      {
+        "name": "bacon",
         "category": "mælkeprodukter og pålæg"
       }
     ]

@@ -1868,5 +1868,35 @@
         "category": "andet"
       }
     ]
+  },
+  {
+    "name": "Gyros",
+    "type": "kød",
+    "ingredients": [
+      {
+        "name": "kylling",
+        "category": "andet"
+      },
+      {
+        "name": "agurk",
+        "category": "grøntsager og frugt"
+      },
+      {
+        "name": "tomater",
+        "category": "grøntsager og frugt"
+      },
+      {
+        "name": "græsk yoghurt",
+        "category": "mælkeprodukter og pålæg"
+      },
+      {
+        "name": "fetaost",
+        "category": "mælkeprodukter og pålæg"
+      },
+      {
+        "name": "løg",
+        "category": "grøntsager og frugt"
+      }
+    ]
   }
 ]
